@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NemoClaw — Agent Dashboard Demo</title>
+<style>
+  :root {
+    --navy: #0F2B46;
+    --navy-light: #1a3a5c;
+    --accent: #2E86C1;
+    --accent-hover: #2574a9;
+    --green: #27AE60;
+    --green-light: #2ecc71;
+    --orange: #E67E22;
+    --red: #E74C3C;
+    --bg: #f0f2f5;
+    --card: #ffffff;
+    --border: #e1e5eb;
+    --text: #1a1a2e;
+    --text-secondary: #555566;
+    --text-light: #888899;
+    --sms-color: #2E86C1;
+    --whatsapp-color: #25D366;
+    --imessage-color: #007AFF;
+    --email-color: #E67E22;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); height: 100vh; overflow: hidden; }
+
+  /* Layout */
+  .app { display: flex; height: 100vh; }
+
+  /* Sidebar */
+  .sidebar { width: 320px; background: var(--card); border-right: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; }
+  .sidebar-header { padding: 16px 20px; background: var(--navy); color: white; display: flex; align-items: center; justify-content: space-between; }
+  .sidebar-header h1 { font-size: 18px; font-weight: 700; letter-spacing: -0.3px; }
+  .sidebar-header .status { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #8bc7a0; }
+  .sidebar-header .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green-light); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+  .agent-profile { padding: 14px 20px; border-bottom: 1px solid var(--border); background: #fafbfc; }
+  .agent-profile .agent-name { font-weight: 600; font-size: 13px; }
+  .agent-profile .agent-role { font-size: 11px; color: var(--text-light); margin-top: 2px; }
+
+  .sidebar-tabs { display: flex; border-bottom: 1px solid var(--border); }
+  .sidebar-tab { flex: 1; padding: 10px; font-size: 12px; font-weight: 600; text-align: center; cursor: pointer; border-bottom: 2px solid transparent; color: var(--text-light); transition: all 0.2s; }
+  .sidebar-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .sidebar-tab:hover { color: var(--accent); }
+
+  .convo-list { flex: 1; overflow-y: auto; }
+  .convo-item { padding: 14px 20px; border-bottom: 1px solid #f0f1f3; cursor: pointer; transition: background 0.15s; display: flex; gap: 12px; align-items: flex-start; }
+  .convo-item:hover { background: #f5f7fa; }
+  .convo-item.active { background: #e8f0fe; }
+  .convo-item.unread { background: #fffbf0; }
+  .convo-avatar { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; color: white; flex-shrink: 0; }
+  .convo-info { flex: 1; min-width: 0; }
+  .convo-name { font-weight: 600; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+  .convo-channel { font-size: 9px; padding: 1px 5px; border-radius: 3px; color: white; font-weight: 600; }
+  .convo-preview { font-size: 12px; color: var(--text-light); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .convo-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+  .convo-time { font-size: 10px; color: var(--text-light); }
+  .convo-badge { width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: white; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .convo-status { font-size: 9px; padding: 2px 6px; border-radius: 3px; font-weight: 600; }
+  .status-ai { background: #e8f5e9; color: #2e7d32; }
+  .status-handoff { background: #fff3e0; color: #e65100; }
+  .status-qualified { background: #e3f2fd; color: #1565c0; }
+
+  /* Main content */
+  .main { flex: 1; display: flex; flex-direction: column; }
+
+  /* Top bar */
+  .topbar { padding: 12px 24px; background: var(--card); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .topbar-left { display: flex; align-items: center; gap: 12px; }
+  .topbar-name { font-weight: 700; font-size: 15px; }
+  .topbar-detail { font-size: 12px; color: var(--text-light); }
+  .topbar-actions { display: flex; gap: 8px; }
+  .topbar-btn { padding: 7px 14px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; border: 1px solid var(--border); background: white; color: var(--text); transition: all 0.15s; }
+  .topbar-btn:hover { background: #f5f7fa; }
+  .topbar-btn.primary { background: var(--accent); color: white; border-color: var(--accent); }
+  .topbar-btn.primary:hover { background: var(--accent-hover); }
+  .topbar-btn.danger { background: var(--orange); color: white; border-color: var(--orange); }
+
+  /* Chat area */
+  .chat-area { flex: 1; overflow-y: auto; padding: 20px 24px; display: flex; flex-direction: column; gap: 4px; background: #f7f8fa; }
+
+  .chat-date { text-align: center; font-size: 11px; color: var(--text-light); margin: 12px 0 8px; }
+
+  .msg-row { display: flex; gap: 8px; max-width: 75%; margin-bottom: 2px; }
+  .msg-row.incoming { align-self: flex-start; }
+  .msg-row.outgoing { align-self: flex-end; flex-direction: row-reverse; }
+
+  .msg-bubble { padding: 10px 14px; border-radius: 16px; font-size: 13.5px; line-height: 1.5; position: relative; }
+  .msg-row.incoming .msg-bubble { background: white; border: 1px solid #e8eaed; border-bottom-left-radius: 4px; }
+  .msg-row.outgoing .msg-bubble { background: var(--navy); color: white; border-bottom-right-radius: 4px; }
+  .msg-time { font-size: 10px; color: var(--text-light); margin-top: 3px; padding: 0 4px; }
+  .msg-row.outgoing .msg-time { text-align: right; color: #8899aa; }
+
+  .msg-ai-tag { font-size: 9px; color: var(--accent); font-weight: 600; margin-bottom: 3px; display: flex; align-items: center; gap: 4px; }
+  .msg-ai-tag .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--green-light); }
+
+  /* Typing indicator */
+  .typing-indicator { align-self: flex-end; display: flex; align-items: center; gap: 8px; padding: 8px 14px; background: var(--navy); border-radius: 16px; border-bottom-right-radius: 4px; margin-bottom: 2px; }
+  .typing-indicator .dot-typing { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,0.5); animation: dotPulse 1.4s infinite; }
+  .typing-indicator .dot-typing:nth-child(2) { animation-delay: 0.2s; }
+  .typing-indicator .dot-typing:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes dotPulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
+  .typing-label { font-size: 10px; color: rgba(255,255,255,0.6); font-weight: 500; }
+
+  /* System messages */
+  .system-msg { text-align: center; font-size: 11px; color: var(--text-light); background: #f0f2f5; padding: 6px 16px; border-radius: 20px; align-self: center; margin: 8px 0; border: 1px solid #e4e6e9; }
+  .system-msg.handoff { background: #fff3e0; color: #e65100; border-color: #ffe0b2; }
+  .system-msg.qualified { background: #e8f5e9; color: #2e7d32; border-color: #c8e6c9; }
+
+  /* Input area */
+  .input-area { padding: 14px 24px; background: var(--card); border-top: 1px solid var(--border); display: flex; gap: 10px; align-items: flex-end; }
+  .input-area textarea { flex: 1; padding: 10px 14px; border: 1px solid var(--border); border-radius: 20px; font-size: 13px; font-family: inherit; resize: none; outline: none; max-height: 80px; min-height: 40px; line-height: 1.4; }
+  .input-area textarea:focus { border-color: var(--accent); }
+  .send-btn { width: 40px; height: 40px; border-radius: 50%; background: var(--accent); color: white; border: none; cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center; transition: background 0.15s; flex-shrink: 0; }
+  .send-btn:hover { background: var(--accent-hover); }
+
+  /* AI mode indicator */
+  .ai-mode-bar { padding: 6px 24px; background: #e8f5e9; border-bottom: 1px solid #c8e6c9; display: flex; align-items: center; gap: 8px; font-size: 11px; color: #2e7d32; font-weight: 500; }
+  .ai-mode-bar .pulse-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+
+  /* Right panel */
+  .right-panel { width: 280px; background: var(--card); border-left: 1px solid var(--border); overflow-y: auto; flex-shrink: 0; }
+  .panel-section { padding: 16px 18px; border-bottom: 1px solid var(--border); }
+  .panel-section h3 { font-size: 11px; text-transform: uppercase; color: var(--text-light); letter-spacing: 0.8px; margin-bottom: 10px; }
+  .panel-field { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 12px; }
+  .panel-field .label { color: var(--text-light); }
+  .panel-field .value { font-weight: 600; color: var(--text); }
+
+  .intent-bar { height: 6px; background: #e8eaed; border-radius: 3px; margin-top: 4px; overflow: hidden; }
+  .intent-fill { height: 100%; border-radius: 3px; transition: width 0.5s; }
+
+  .panel-tag { display: inline-block; padding: 3px 8px; border-radius: 4px; font-size: 10px; font-weight: 600; margin: 2px 2px; }
+
+  /* Stats mini grid */
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .stat-card { background: #f7f8fa; border-radius: 8px; padding: 10px; text-align: center; }
+  .stat-card .stat-val { font-size: 20px; font-weight: 700; color: var(--navy); }
+  .stat-card .stat-label { font-size: 9px; color: var(--text-light); margin-top: 2px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+  /* Notification toast */
+  .toast { position: fixed; top: 20px; right: 20px; background: var(--navy); color: white; padding: 14px 20px; border-radius: 10px; font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); transform: translateX(400px); transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); z-index: 100; max-width: 340px; }
+  .toast.show { transform: translateX(0); }
+  .toast .toast-title { font-weight: 700; margin-bottom: 4px; font-size: 12px; color: var(--green-light); }
+
+  /* Handoff modal */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: none; align-items: center; justify-content: center; z-index: 200; }
+  .modal-overlay.show { display: flex; }
+  .modal { background: white; border-radius: 16px; padding: 28px; max-width: 480px; width: 90%; box-shadow: 0 20px 60px rgba(0,0,0,0.2); }
+  .modal h2 { font-size: 18px; color: var(--navy); margin-bottom: 4px; }
+  .modal .modal-sub { font-size: 12px; color: var(--text-light); margin-bottom: 16px; }
+  .modal .brief { background: #f7f8fa; border-radius: 10px; padding: 16px; font-size: 12px; line-height: 1.7; color: var(--text-secondary); margin-bottom: 16px; }
+  .modal .brief strong { color: var(--text); }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+  .modal-btn { padding: 9px 20px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: none; transition: all 0.15s; }
+  .modal-btn.secondary { background: #f0f2f5; color: var(--text); }
+  .modal-btn.primary { background: var(--accent); color: white; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <h1>NemoClaw</h1>
+      <div class="status"><div class="status-dot"></div> AI Active</div>
+    </div>
+    <div class="agent-profile">
+      <div class="agent-name">Sarah Mitchell</div>
+      <div class="agent-role">Realtor &amp; Mortgage Advisor &bull; Keller Williams</div>
+    </div>
+    <div class="sidebar-tabs">
+      <div class="sidebar-tab active" onclick="filterConvos('all')">All (6)</div>
+      <div class="sidebar-tab" onclick="filterConvos('active')">Active (3)</div>
+      <div class="sidebar-tab" onclick="filterConvos('handoff')">Handoff (1)</div>
+    </div>
+    <div class="convo-list" id="convoList"></div>
+  </div>
+
+  <!-- Main Chat -->
+  <div class="main">
+    <div class="topbar">
+      <div class="topbar-left">
+        <div>
+          <div class="topbar-name" id="topName">Marcus & Jessica Rivera</div>
+          <div class="topbar-detail" id="topDetail">SMS &bull; Lead since Mar 22 &bull; Pre-qualified buyer</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button class="topbar-btn" onclick="showHandoffModal()">🤝 Take Over</button>
+        <button class="topbar-btn primary" onclick="showToast('Calendar link sent to client!', 'Booking Sent')">📅 Book Meeting</button>
+      </div>
+    </div>
+    <div class="ai-mode-bar" id="aiModeBar">
+      <div class="pulse-dot"></div>
+      <span>NemoClaw AI is responding as Sarah Mitchell</span>
+    </div>
+    <div class="chat-area" id="chatArea"></div>
+    <div class="input-area">
+      <textarea id="userInput" placeholder="Type a message or let AI handle it..." rows="1" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMessage()}"></textarea>
+      <button class="send-btn" onclick="sendMessage()">&#9654;</button>
+    </div>
+  </div>
+
+  <!-- Right Panel -->
+  <div class="right-panel">
+    <div class="panel-section">
+      <h3>Lead Profile</h3>
+      <div class="panel-field"><span class="label">Name</span><span class="value" id="panelName">Marcus Rivera</span></div>
+      <div class="panel-field"><span class="label">Channel</span><span class="value" id="panelChannel">SMS</span></div>
+      <div class="panel-field"><span class="label">Location</span><span class="value" id="panelLocation">Austin, TX</span></div>
+      <div class="panel-field"><span class="label">Budget</span><span class="value" id="panelBudget">$450K–$550K</span></div>
+      <div class="panel-field"><span class="label">Timeline</span><span class="value" id="panelTimeline">60–90 days</span></div>
+    </div>
+    <div class="panel-section">
+      <h3>AI Intent Analysis</h3>
+      <div class="panel-field"><span class="label">Buy Intent</span><span class="value" style="color:var(--green);" id="panelIntent">High (87%)</span></div>
+      <div class="intent-bar"><div class="intent-fill" id="intentFill" style="width:87%;background:var(--green);"></div></div>
+      <div style="margin-top:10px;">
+        <div class="panel-field"><span class="label">Stage</span><span class="value" id="panelStage">Active Buyer</span></div>
+        <div class="panel-field"><span class="label">Qualification</span><span class="value" style="color:var(--green);" id="panelQual">Pre-Approved</span></div>
+      </div>
+    </div>
+    <div class="panel-section">
+      <h3>Tags</h3>
+      <div id="panelTags">
+        <span class="panel-tag" style="background:#e3f2fd;color:#1565c0;">First-Time Buyer</span>
+        <span class="panel-tag" style="background:#e8f5e9;color:#2e7d32;">Pre-Approved</span>
+        <span class="panel-tag" style="background:#fce4ec;color:#c62828;">Hot Lead</span>
+        <span class="panel-tag" style="background:#fff3e0;color:#e65100;">Wants Showing</span>
+      </div>
+    </div>
+    <div class="panel-section">
+      <h3>Today's Stats</h3>
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-val" id="statConvos">24</div><div class="stat-label">Conversations</div></div>
+        <div class="stat-card"><div class="stat-val" id="statAI">21</div><div class="stat-label">AI Handled</div></div>
+        <div class="stat-card"><div class="stat-val" id="statLeads">6</div><div class="stat-label">Leads Qualified</div></div>
+        <div class="stat-card"><div class="stat-val" id="statBookings">3</div><div class="stat-label">Bookings</div></div>
+      </div>
+    </div>
+    <div class="panel-section">
+      <h3>AI Conversation Summary</h3>
+      <p style="font-size:11px;color:var(--text-secondary);line-height:1.6;" id="panelSummary">
+        Marcus and Jessica are first-time buyers looking in the Austin area. Pre-approved for $525K through Wells Fargo.
+        Interested in 3–4 bed homes in the Mueller or Windsor Park neighborhoods. Want to see the listing at 2104 Pecan Grove.
+        Ready to schedule a showing this weekend.
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"><div class="toast-title" id="toastTitle"></div><div id="toastMsg"></div></div>
+
+<!-- Handoff Modal -->
+<div class="modal-overlay" id="handoffModal">
+  <div class="modal">
+    <h2>🤝 Take Over Conversation</h2>
+    <p class="modal-sub">NemoClaw will hand off to you with a full context brief.</p>
+    <div class="brief" id="handoffBrief">
+      <strong>Client:</strong> Marcus &amp; Jessica Rivera<br>
+      <strong>Channel:</strong> SMS<br>
+      <strong>Intent:</strong> High buy intent (87%) — wants to schedule a showing this weekend<br>
+      <strong>Key Details:</strong> First-time buyers, pre-approved $525K (Wells Fargo), looking for 3–4 bed in Mueller/Windsor Park<br>
+      <strong>Last Topic:</strong> Asked about the listing at 2104 Pecan Grove — pricing, square footage, and showing availability<br>
+      <strong>Recommended Action:</strong> Confirm weekend showing, share comparable sales in the area
+    </div>
+    <div class="modal-actions">
+      <button class="modal-btn secondary" onclick="closeHandoffModal()">Cancel</button>
+      <button class="modal-btn primary" onclick="doHandoff()">Take Over Now</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== DATA =====
+const conversations = [
+  {
+    id: 1, name: "Marcus & Jessica Rivera", initials: "MR", color: "#2E86C1",
+    channel: "sms", channelLabel: "SMS", channelColor: "var(--sms-color)",
+    preview: "That sounds great! Can we see it Saturday?",
+    time: "2m ago", unread: 2, status: "ai", statusLabel: "AI Active",
+    detail: "SMS • Lead since Mar 22 • Pre-qualified buyer",
+    profile: { name: "Marcus Rivera", channel: "SMS", location: "Austin, TX", budget: "$450K–$550K", timeline: "60–90 days" },
+    intent: { score: 87, label: "High (87%)", color: "var(--green)", stage: "Active Buyer", qual: "Pre-Approved" },
+    tags: [
+      { text: "First-Time Buyer", bg: "#e3f2fd", color: "#1565c0" },
+      { text: "Pre-Approved", bg: "#e8f5e9", color: "#2e7d32" },
+      { text: "Hot Lead", bg: "#fce4ec", color: "#c62828" },
+      { text: "Wants Showing", bg: "#fff3e0", color: "#e65100" },
+    ],
+    summary: "Marcus and Jessica are first-time buyers looking in the Austin area. Pre-approved for $525K through Wells Fargo. Interested in 3–4 bed homes in the Mueller or Windsor Park neighborhoods. Want to see the listing at 2104 Pecan Grove. Ready to schedule a showing this weekend.",
+    messages: [
+      { type: "date", text: "Today, March 29" },
+      { type: "incoming", text: "Hi, I saw your listing on Zillow for the house on Pecan Grove. Is it still available?", time: "10:14 AM" },
+      { type: "outgoing", ai: true, text: "Hey Marcus! Yes, 2104 Pecan Grove is still on the market 🏡 It's a beautiful 3-bed, 2-bath at 1,850 sqft — listed at $489,000. The sellers just did a full kitchen remodel too. Would you like to schedule a showing?", time: "10:14 AM" },
+      { type: "incoming", text: "Yeah definitely. We're pre-approved for $525K through Wells Fargo. It's me and my wife Jessica, first time buying.", time: "10:16 AM" },
+      { type: "system", text: "🎯 Lead qualified: Pre-approved buyer, high intent", class: "qualified" },
+      { type: "outgoing", ai: true, text: "That's exciting — congrats on getting pre-approved! With your budget you're in a great position for this property. It's in the Mueller neighborhood which has been appreciating steadily. What does your timeline look like?", time: "10:16 AM" },
+      { type: "incoming", text: "We'd like to be in a new place within 2-3 months. Can we come see it this weekend?", time: "10:18 AM" },
+      { type: "outgoing", ai: true, text: "Absolutely! I have availability Saturday morning at 10 AM or Sunday afternoon at 2 PM. Which works better for both of you? I'll also pull some comparable sales in the area so you can see how it stacks up 📊", time: "10:18 AM" },
+      { type: "incoming", text: "Saturday at 10 works. That sounds great! Can we see it Saturday?", time: "10:20 AM" },
+    ]
+  },
+  {
+    id: 2, name: "David Chen", initials: "DC", color: "#25D366",
+    channel: "whatsapp", channelLabel: "WhatsApp", channelColor: "var(--whatsapp-color)",
+    preview: "What's the difference between FHA and conventional?",
+    time: "18m ago", unread: 1, status: "ai", statusLabel: "AI Active",
+    detail: "WhatsApp • Lead since Mar 27 • Mortgage inquiry",
+    profile: { name: "David Chen", channel: "WhatsApp", location: "Seattle, WA", budget: "$380K–$420K", timeline: "3–6 months" },
+    intent: { score: 54, label: "Medium (54%)", color: "var(--orange)", stage: "Researching", qual: "Not Yet" },
+    tags: [
+      { text: "Mortgage Lead", bg: "#e3f2fd", color: "#1565c0" },
+      { text: "First-Time Buyer", bg: "#e8f5e9", color: "#2e7d32" },
+      { text: "Researching", bg: "#fff3e0", color: "#e65100" },
+    ],
+    summary: "David is researching mortgage options for his first home purchase. Employed as a software engineer, good credit (740+). Comparing FHA vs conventional loans. No specific property yet — focused on understanding his buying power.",
+    messages: [
+      { type: "date", text: "Today, March 29" },
+      { type: "incoming", text: "Hi Sarah, a friend referred me. I'm starting to look at buying my first place but I'm confused about the mortgage options.", time: "9:58 AM" },
+      { type: "outgoing", ai: true, text: "Hey David! Welcome, and thanks for reaching out. I'd love to help you sort through the options. First question — do you have a general idea of your budget or what you're comfortable paying monthly?", time: "9:58 AM" },
+      { type: "incoming", text: "I make about $145K and I've saved around $60K. My credit score is around 740.", time: "10:01 AM" },
+      { type: "outgoing", ai: true, text: "You're in a great position, David. With a 740 score and $60K saved, you'll have excellent options. At your income level, you're likely looking at $380K–$420K comfortably. The two main paths would be FHA or conventional — want me to break down the difference?", time: "10:01 AM" },
+      { type: "incoming", text: "What's the difference between FHA and conventional?", time: "10:04 AM" },
+    ]
+  },
+  {
+    id: 3, name: "Amanda Torres", initials: "AT", color: "#007AFF",
+    channel: "imessage", channelLabel: "iMessage", channelColor: "var(--imessage-color)",
+    preview: "Can you send me the seller's disclosure?",
+    time: "1h ago", unread: 0, status: "handoff", statusLabel: "Handoff",
+    detail: "iMessage • Lead since Mar 15 • Under contract",
+    profile: { name: "Amanda Torres", channel: "iMessage", location: "Austin, TX", budget: "$620K", timeline: "Under contract" },
+    intent: { score: 95, label: "Very High (95%)", color: "var(--green)", stage: "Under Contract", qual: "Approved" },
+    tags: [
+      { text: "Under Contract", bg: "#e8f5e9", color: "#2e7d32" },
+      { text: "Needs Documents", bg: "#fff3e0", color: "#e65100" },
+    ],
+    summary: "Amanda is under contract on 4507 Ridgeview Dr ($615K). Closing date April 18. Asked for the seller's disclosure — AI escalated to Sarah since this requires document access.",
+    messages: [
+      { type: "date", text: "Today, March 29" },
+      { type: "incoming", text: "Hey Sarah, quick question — can you send me the seller's disclosure for the Ridgeview house? My inspector wants to review it before Thursday.", time: "9:02 AM" },
+      { type: "outgoing", ai: true, text: "Hi Amanda! I'm pulling that up for you. Since this involves contract documents, let me get Sarah directly to send that over so we make sure you get the right version. She'll be in touch shortly! 📋", time: "9:02 AM" },
+      { type: "system", text: "🤝 Escalated to Sarah — Client needs seller's disclosure document", class: "handoff" },
+    ]
+  },
+  {
+    id: 4, name: "Robert Kim", initials: "RK", color: "#E67E22",
+    channel: "email", channelLabel: "Email", channelColor: "var(--email-color)",
+    preview: "Thanks for the market report, very helpful.",
+    time: "3h ago", unread: 0, status: "ai", statusLabel: "AI Active",
+    detail: "Email • Lead since Mar 10 • Seller prospect",
+    profile: { name: "Robert Kim", channel: "Email", location: "Round Rock, TX", budget: "Selling ($410K est.)", timeline: "4–6 months" },
+    intent: { score: 41, label: "Low-Med (41%)", color: "var(--orange)", stage: "Considering Selling", qual: "N/A — Seller" },
+    tags: [
+      { text: "Seller Lead", bg: "#f3e5f5", color: "#7b1fa2" },
+      { text: "Nurturing", bg: "#e3f2fd", color: "#1565c0" },
+    ],
+    summary: "Robert is considering selling his home in Round Rock. Not urgent — wants to understand current market value. AI sent him a CMA report. Warming up slowly.",
+    messages: [
+      { type: "date", text: "Today, March 29" },
+      { type: "incoming", text: "Hi Sarah, I got your email about the Round Rock market trends. Can you tell me what homes in my area are going for? I'm at 1820 Limestone Trail.", time: "7:15 AM" },
+      { type: "outgoing", ai: true, text: "Good morning Robert! Great question. Homes on Limestone Trail have been selling in the $395K–$425K range recently. I put together a quick market snapshot for your neighborhood — comparable homes sold in the last 90 days averaged $212/sqft with an average of 18 days on market. Would you like me to run a detailed CMA for your specific property?", time: "7:16 AM" },
+      { type: "incoming", text: "Thanks for the market report, very helpful. Yes please run the CMA when you get a chance.", time: "10:30 AM" },
+    ]
+  },
+  {
+    id: 5, name: "Priya Sharma", initials: "PS", color: "#8E44AD",
+    channel: "sms", channelLabel: "SMS", channelColor: "var(--sms-color)",
+    preview: "Just browsing for now, thanks!",
+    time: "5h ago", unread: 0, status: "ai", statusLabel: "AI Active",
+    detail: "SMS • Lead since Mar 28 • New lead",
+    profile: { name: "Priya Sharma", channel: "SMS", location: "Cedar Park, TX", budget: "Unknown", timeline: "Unknown" },
+    intent: { score: 18, label: "Low (18%)", color: "var(--red)", stage: "Just Browsing", qual: "Not Qualified" },
+    tags: [
+      { text: "New Lead", bg: "#e3f2fd", color: "#1565c0" },
+      { text: "Cold", bg: "#f5f5f5", color: "#777" },
+    ],
+    summary: "Priya inquired about a listing but indicated she's just browsing. No urgency. AI added to nurture sequence for monthly market updates.",
+    messages: [
+      { type: "date", text: "Yesterday, March 28" },
+      { type: "incoming", text: "Hi is the condo on Main St still for sale?", time: "4:30 PM" },
+      { type: "outgoing", ai: true, text: "Hey Priya! Yes, the condo at 850 Main St is still available — it's a lovely 2-bed, 1-bath at $265K. Are you currently in the market to buy, or just starting to explore?", time: "4:30 PM" },
+      { type: "incoming", text: "Just browsing for now, thanks!", time: "4:45 PM" },
+      { type: "outgoing", ai: true, text: "No problem at all! I'll keep you in the loop if anything similar comes up in that area. Feel free to text me anytime you have questions. Happy house hunting! 🏠", time: "4:45 PM" },
+      { type: "system", text: "📋 Added to nurture sequence — Monthly market updates", class: "" },
+    ]
+  },
+  {
+    id: 6, name: "James & Lisa Park", initials: "JP", color: "#16A085",
+    channel: "whatsapp", channelLabel: "WhatsApp", channelColor: "var(--whatsapp-color)",
+    preview: "We'd like to make an offer.",
+    time: "6h ago", unread: 0, status: "handoff", statusLabel: "Handoff",
+    detail: "WhatsApp • Lead since Feb 20 • Making an offer",
+    profile: { name: "James Park", channel: "WhatsApp", location: "Pflugerville, TX", budget: "$480K–$530K", timeline: "Immediate" },
+    intent: { score: 98, label: "Very High (98%)", color: "var(--green)", stage: "Making Offer", qual: "Pre-Approved" },
+    tags: [
+      { text: "Making Offer", bg: "#e8f5e9", color: "#2e7d32" },
+      { text: "Hot Lead", bg: "#fce4ec", color: "#c62828" },
+      { text: "Pre-Approved", bg: "#e3f2fd", color: "#1565c0" },
+    ],
+    summary: "James and Lisa want to make an offer on 3322 Falcon Heights ($515K listing). Saw it twice. Pre-approved for $540K. AI immediately escalated when they said 'make an offer.'",
+    messages: [
+      { type: "date", text: "Today, March 29" },
+      { type: "incoming", text: "Sarah, we've talked it over and we'd like to make an offer on the Falcon Heights house.", time: "6:45 AM" },
+      { type: "outgoing", ai: true, text: "That's fantastic news, James! I know you and Lisa love that property. Since this is an offer, I'm going to get Sarah on the line right away to walk you through the details and make sure we put your best foot forward. She'll call you within the hour! 🎉", time: "6:45 AM" },
+      { type: "system", text: "🤝 URGENT: Escalated to Sarah — Client wants to make an offer on 3322 Falcon Heights", class: "handoff" },
+    ]
+  }
+];
+
+// Auto-responses for the demo
+const aiResponses = {
+  1: "You're all set for Saturday at 10 AM! 📍 I'll send you the address and lockbox details tomorrow evening. In the meantime, I'm putting together those comparable sales I mentioned. See you and Jessica Saturday! 😊",
+  2: "Great question! Here's the quick breakdown:\n\n<b>FHA:</b> 3.5% down minimum, more flexible credit requirements (580+), but you'll pay mortgage insurance (MIP) for the life of the loan.\n\n<b>Conventional:</b> Typically 5–20% down, requires 620+ credit (you're at 740 — excellent). If you put 20% down, no PMI. With your savings and credit score, conventional is likely your better bet — you could put 15% down and have lower monthly payments than FHA.\n\nWant me to run the numbers side by side for a $400K property?",
+  4: "I'll have that CMA ready for you by tomorrow morning, Robert! I'll include recent sales within a half-mile of Limestone Trail, current active listings you'd be competing with, and my suggested listing price range. The spring market is heating up — homes in your area are getting multiple offers within the first week. If you're thinking about listing in the next few months, timing looks favorable. 📈",
+};
+
+let activeConvo = 1;
+let aiMode = true;
+
+// ===== RENDER =====
+function renderConvoList() {
+  const list = document.getElementById('convoList');
+  list.innerHTML = conversations.map(c => `
+    <div class="convo-item ${c.id === activeConvo ? 'active' : ''} ${c.unread > 0 ? 'unread' : ''}" onclick="selectConvo(${c.id})">
+      <div class="convo-avatar" style="background:${c.color}">${c.initials}</div>
+      <div class="convo-info">
+        <div class="convo-name">
+          ${c.name}
+          <span class="convo-channel" style="background:${c.channelColor}">${c.channelLabel}</span>
+        </div>
+        <div class="convo-preview">${c.preview}</div>
+      </div>
+      <div class="convo-meta">
+        <span class="convo-time">${c.time}</span>
+        ${c.unread > 0 ? `<div class="convo-badge">${c.unread}</div>` : `<span class="convo-status ${c.status === 'ai' ? 'status-ai' : 'status-handoff'}">${c.statusLabel}</span>`}
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderChat(convo) {
+  const area = document.getElementById('chatArea');
+  area.innerHTML = convo.messages.map(m => {
+    if (m.type === 'date') return `<div class="chat-date">${m.text}</div>`;
+    if (m.type === 'system') return `<div class="system-msg ${m.class || ''}">${m.text}</div>`;
+    return `
+      <div class="msg-row ${m.type}">
+        <div>
+          ${m.ai ? '<div class="msg-ai-tag"><div class="dot"></div> NemoClaw AI</div>' : ''}
+          <div class="msg-bubble">${m.text}</div>
+          <div class="msg-time">${m.time}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+  area.scrollTop = area.scrollHeight;
+}
+
+function renderPanel(convo) {
+  document.getElementById('topName').textContent = convo.name;
+  document.getElementById('topDetail').textContent = convo.detail;
+  document.getElementById('panelName').textContent = convo.profile.name;
+  document.getElementById('panelChannel').textContent = convo.profile.channel;
+  document.getElementById('panelLocation').textContent = convo.profile.location;
+  document.getElementById('panelBudget').textContent = convo.profile.budget;
+  document.getElementById('panelTimeline').textContent = convo.profile.timeline;
+  document.getElementById('panelIntent').textContent = convo.intent.label;
+  document.getElementById('panelIntent').style.color = convo.intent.color;
+  document.getElementById('intentFill').style.width = convo.intent.score + '%';
+  document.getElementById('intentFill').style.background = convo.intent.color;
+  document.getElementById('panelStage').textContent = convo.intent.stage;
+  document.getElementById('panelQual').textContent = convo.intent.qual;
+  document.getElementById('panelSummary').textContent = convo.summary;
+  document.getElementById('panelTags').innerHTML = convo.tags.map(t =>
+    `<span class="panel-tag" style="background:${t.bg};color:${t.color}">${t.text}</span>`
+  ).join('');
+
+  const aiBar = document.getElementById('aiModeBar');
+  if (convo.status === 'handoff') {
+    aiBar.innerHTML = '<div class="pulse-dot" style="background:var(--orange)"></div><span style="color:#e65100">Handed off to Sarah — Manual mode</span>';
+    aiBar.style.background = '#fff3e0';
+    aiBar.style.borderBottomColor = '#ffe0b2';
+  } else {
+    aiBar.innerHTML = '<div class="pulse-dot"></div><span>NemoClaw AI is responding as Sarah Mitchell</span>';
+    aiBar.style.background = '#e8f5e9';
+    aiBar.style.borderBottomColor = '#c8e6c9';
+  }
+}
+
+function selectConvo(id) {
+  activeConvo = id;
+  const convo = conversations.find(c => c.id === id);
+  convo.unread = 0;
+  renderConvoList();
+  renderChat(convo);
+  renderPanel(convo);
+}
+
+// ===== ACTIONS =====
+function sendMessage() {
+  const input = document.getElementById('userInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+
+  const convo = conversations.find(c => c.id === activeConvo);
+  const now = new Date();
+  const time = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+
+  // Add as incoming message (simulating a lead message)
+  convo.messages.push({ type: "incoming", text, time });
+  renderChat(convo);
+
+  // Show typing, then AI response
+  if (convo.status !== 'handoff') {
+    setTimeout(() => {
+      const area = document.getElementById('chatArea');
+      area.innerHTML += `<div class="typing-indicator" id="typingDots"><div class="dot-typing"></div><div class="dot-typing"></div><div class="dot-typing"></div><span class="typing-label">NemoClaw is typing...</span></div>`;
+      area.scrollTop = area.scrollHeight;
+
+      setTimeout(() => {
+        const el = document.getElementById('typingDots');
+        if (el) el.remove();
+
+        // Pick a contextual response
+        let response;
+        const lower = text.toLowerCase();
+        if (lower.includes('offer') || lower.includes('buy') || lower.includes('contract')) {
+          response = "That's a big step — exciting! Since this involves an offer, I'm going to loop Sarah in directly so she can walk you through the details and strategy. She'll reach out within the hour! 🎉";
+          convo.messages.push({ type: "system", text: "🤝 Escalated to Sarah — Client discussing offer", class: "handoff" });
+        } else if (lower.includes('rate') || lower.includes('interest') || lower.includes('percent')) {
+          response = "Great question! Rates are moving around right now. As of this week, 30-year fixed is in the 6.4–6.7% range depending on your credit profile and down payment. Want me to get you a personalized rate quote? I'd just need a few details.";
+        } else if (lower.includes('show') || lower.includes('see') || lower.includes('visit') || lower.includes('tour')) {
+          response = "I'd love to set that up for you! I have openings this Saturday at 10 AM and 2 PM, or Sunday at 11 AM. Which works best? 🏡";
+        } else if (lower.includes('price') || lower.includes('cost') || lower.includes('how much')) {
+          response = "I'll pull the latest pricing details for you. In this area, we're seeing homes go for around $195–$220 per square foot. Want me to send over a detailed breakdown with comparable sales?";
+        } else {
+          response = "Absolutely, I'm on it! Let me look into that for you and I'll have an answer shortly. In the meantime, is there anything else on your mind? 😊";
+        }
+
+        const replyTime = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+        convo.messages.push({ type: "outgoing", ai: true, text: response, time: replyTime });
+        renderChat(convo);
+        showToast('AI responded to ' + convo.name, 'Auto-Reply Sent');
+      }, 1800);
+    }, 600);
+  }
+}
+
+function showToast(msg, title) {
+  const toast = document.getElementById('toast');
+  document.getElementById('toastTitle').textContent = title || 'Notification';
+  document.getElementById('toastMsg').textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 3500);
+}
+
+function showHandoffModal() {
+  const convo = conversations.find(c => c.id === activeConvo);
+  document.getElementById('handoffBrief').innerHTML = `
+    <strong>Client:</strong> ${convo.name}<br>
+    <strong>Channel:</strong> ${convo.profile.channel}<br>
+    <strong>Intent:</strong> ${convo.intent.label} — ${convo.intent.stage}<br>
+    <strong>Key Details:</strong> ${convo.profile.location}, Budget: ${convo.profile.budget}, Timeline: ${convo.profile.timeline}<br>
+    <strong>Summary:</strong> ${convo.summary}<br>
+    <strong>Recommended Action:</strong> Review conversation and continue personally.
+  `;
+  document.getElementById('handoffModal').classList.add('show');
+}
+
+function closeHandoffModal() {
+  document.getElementById('handoffModal').classList.remove('show');
+}
+
+function doHandoff() {
+  const convo = conversations.find(c => c.id === activeConvo);
+  convo.status = 'handoff';
+  convo.statusLabel = 'Handoff';
+  convo.messages.push({ type: "system", text: "🤝 Sarah has taken over this conversation", class: "handoff" });
+  closeHandoffModal();
+  renderConvoList();
+  renderChat(convo);
+  renderPanel(convo);
+  showToast('You are now responding directly to ' + convo.name, 'Handoff Complete');
+}
+
+function filterConvos(filter) {
+  document.querySelectorAll('.sidebar-tab').forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+  // In a real app this would filter — demo just shows all
+}
+
+// ===== INIT =====
+renderConvoList();
+selectConvo(1);
+
+// Simulate incoming message after 8 seconds
+setTimeout(() => {
+  const convo = conversations.find(c => c.id === 2);
+  const time = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  convo.messages.push({ type: "incoming", text: "Yes please, that would really help me compare!", time });
+  convo.unread = 1;
+  convo.preview = "Yes please, that would really help me compare!";
+  convo.time = "just now";
+  renderConvoList();
+  showToast('David Chen sent a new message on WhatsApp', 'New Message');
+
+  // AI auto-responds after a delay
+  setTimeout(() => {
+    const replyTime = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    convo.messages.push({ type: "outgoing", ai: true, text: aiResponses[2], time: replyTime });
+    convo.preview = "Great question! Here's the quick breakdown...";
+    if (activeConvo === 2) renderChat(convo);
+    renderConvoList();
+  }, 4000);
+}, 8000);
+</script>
+
+</body>
+</html>
